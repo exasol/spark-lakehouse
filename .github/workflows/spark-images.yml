@@ -62,7 +62,7 @@ jobs:
         if: env.PUSH == 'true'
         run: |
           if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
-            echo "::warning::$IMAGE is already published and is not overwritten. To publish this change, increase IMAGE_BUILD_NUMBER in $FORMAT/Dockerfile."
+            echo "::warning::$IMAGE is already published and is not overwritten. To publish this change, increase IMAGE_REVISION in $FORMAT/Dockerfile."
           else
             docker push "$IMAGE"
           fi

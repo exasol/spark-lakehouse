@@ -34,9 +34,9 @@ Dependabot watches the GitHub Actions and the Docker base images of this reposit
 * **Security alerts** are triaged within one week of being raised under `> Security > Dependabot`. Critical and high
   severity alerts are fixed first.
 * **Fixing an alert** means merging the Dependabot pull request, or updating the affected version by hand when
-  Dependabot cannot. A change to an image must increase its `IMAGE_BUILD_NUMBER` (see the [README](README.md#versioning))
-  so that the fixed image is published.
+  Dependabot cannot. A change to an image must change its tag, i.e. a version in it or its `IMAGE_REVISION` (see the
+  [README](README.md#versioning)), so that the fixed image is published.
 * **Jars baked into the images** are not tracked by Dependabot. When an alert or advisory affects one of them, update
-  the package version in the image's `Dockerfile` and increase its build number.
+  the package version in the image's `Dockerfile` and change its tag as the README describes.
 * **Dismissing an alert** requires a comment explaining why the vulnerability does not apply, e.g. the affected code
   is not reachable in the image.
