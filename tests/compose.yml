@@ -1,5 +1,12 @@
 # Services for the end-to-end tests, see conftest.py. The profile picks the format: `iceberg` or `delta`.
 # IMAGE is the image under test, run as a Spark Connect server on a random host port.
+# No service needs another one to start; `docker compose up --wait` waits for all of them to be healthy.
+
+# S3 credentials and region for the SeaweedFS identity `admin`, read by S3A and the Iceberg S3 client.
+x-aws: &aws
+  AWS_ACCESS_KEY_ID: admin
+  AWS_SECRET_ACCESS_KEY: admin-secret
+  AWS_REGION: us-east-1
 
 services:
   seaweedfs:
@@ -15,17 +22,12 @@ services:
   iceberg-rest:
     image: apache/iceberg-rest-fixture:1.10.1
     profiles: [iceberg]
-    depends_on:
-      seaweedfs:
-        condition: service_healthy
     environment:
+      <<: *aws
       CATALOG_WAREHOUSE: s3://warehouse/iceberg/
       CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
       CATALOG_S3_ENDPOINT: http://seaweedfs:8333
       CATALOG_S3_PATH__STYLE__ACCESS: "true"
-      AWS_ACCESS_KEY_ID: admin
-      AWS_SECRET_ACCESS_KEY: admin-secret
-      AWS_REGION: us-east-1
     healthcheck:
       test: [CMD, curl, -f, http://localhost:8181/v1/config]
       interval: 2s
@@ -34,9 +36,7 @@ services:
   spark-iceberg:
     image: ${IMAGE:?IMAGE must name the image under test}
     profiles: [iceberg]
-    depends_on:
-      iceberg-rest:
-        condition: service_healthy
+    environment: *aws
     command:
       - /opt/spark/bin/spark-submit
       - --conf=spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
@@ -46,14 +46,8 @@ services:
       - --conf=spark.sql.catalog.rest.io-impl=org.apache.iceberg.aws.s3.S3FileIO
       - --conf=spark.sql.catalog.rest.s3.endpoint=http://seaweedfs:8333
       - --conf=spark.sql.catalog.rest.s3.path-style-access=true
-      - --conf=spark.sql.catalog.rest.s3.access-key-id=admin
-      - --conf=spark.sql.catalog.rest.s3.secret-access-key=admin-secret
-      - --conf=spark.sql.catalog.rest.client.region=us-east-1
       - --conf=spark.hadoop.fs.s3a.endpoint=http://seaweedfs:8333
-      - --conf=spark.hadoop.fs.s3a.endpoint.region=us-east-1
       - --conf=spark.hadoop.fs.s3a.path.style.access=true
-      - --conf=spark.hadoop.fs.s3a.access.key=admin
-      - --conf=spark.hadoop.fs.s3a.secret.key=admin-secret
       - --class=org.apache.spark.sql.connect.service.SparkConnectServer
     ports: ["15002"]
     healthcheck: &spark-connect-healthcheck
@@ -64,9 +58,6 @@ services:
   unitycatalog:
     image: unitycatalog/unitycatalog:v0.7.0
     profiles: [delta]
-    depends_on:
-      seaweedfs:
-        condition: service_healthy
     volumes:
       - ./unitycatalog/server.properties:/home/unitycatalog/etc/conf/server.properties:ro
     environment:
@@ -80,9 +71,7 @@ services:
   spark-delta:
     image: ${IMAGE:?IMAGE must name the image under test}
     profiles: [delta]
-    depends_on:
-      unitycatalog:
-        condition: service_healthy
+    environment: *aws
     command:
       - /opt/spark/bin/spark-submit
       - --conf=spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension
@@ -92,10 +81,7 @@ services:
       - --conf=spark.sql.catalog.unity.token=
       - --conf=spark.hadoop.fs.s3.impl=org.apache.hadoop.fs.s3a.S3AFileSystem
       - --conf=spark.hadoop.fs.s3a.endpoint=http://seaweedfs:8333
-      - --conf=spark.hadoop.fs.s3a.endpoint.region=us-east-1
       - --conf=spark.hadoop.fs.s3a.path.style.access=true
-      - --conf=spark.hadoop.fs.s3a.access.key=admin
-      - --conf=spark.hadoop.fs.s3a.secret.key=admin-secret
       - --class=org.apache.spark.sql.connect.service.SparkConnectServer
     ports: ["15002"]
     healthcheck: *spark-connect-healthcheck

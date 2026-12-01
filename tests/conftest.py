@@ -26,7 +26,7 @@ def spark(request):
         return subprocess.run([*compose, *args], env=env, check=True, capture_output=True, text=True).stdout
 
     try:
-        run("up", "--wait", "--quiet-pull")
+        run("up", "--wait")
         port = run("port", f"spark-{fmt}", "15002").strip().rsplit(":", 1)[1]
         session = SparkSession.builder.remote(f"sc://localhost:{port}").getOrCreate()
         try:

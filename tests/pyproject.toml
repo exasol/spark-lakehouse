@@ -1,7 +1,6 @@
 [project]
 name = "spark-lakehouse-tests"
 version = "0"
-description = "End-to-end tests of the spark-lakehouse images"
 requires-python = ">=3.10"
 dependencies = [
     # The Spark Connect client must match the Spark minor version of the images.
