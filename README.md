@@ -6,8 +6,8 @@ integration tests.
 
 | Image | Directory | Contents |
 |---|---|---|
-| `exadockerci4/spark-lakehouse:<spark-version>-iceberg-<build-number>` | [`iceberg/`](iceberg) | Iceberg, S3, ADLS |
-| `exadockerci4/spark-lakehouse:<spark-version>-delta-<build-number>` | [`delta/`](delta) | Delta Lake, S3 |
+| `exadockerci4/spark-lakehouse:spark<spark>-iceberg<iceberg>-r<revision>` | [`iceberg/`](iceberg) | Iceberg, S3, ADLS |
+| `exadockerci4/spark-lakehouse:spark<spark>-delta<delta>-uc<uc>-r<revision>` | [`delta/`](delta) | Delta Lake, Unity Catalog Spark connector, S3 |
 
 The packages and their versions are build arguments in each `Dockerfile`. Iceberg and Delta Lake have separate images
 because they depend on different versions of shared libraries.
@@ -62,14 +62,17 @@ An existing tag is never overwritten: the push is skipped with a warning.
 
 ## Versioning
 
-Tags have the form `<spark-version>-<table-format>-<build-number>`. The build number is `IMAGE_BUILD_NUMBER` in the
-image's `Dockerfile`, and each image has its own:
+Tags name the version of each component, e.g. `spark4.1.4-iceberg1.12.0-r1` or
+`spark4.1.4-delta4.4.1-uc0.7.0-r1`. The versions and the revision are the `ARG` defaults at the top of the image's
+`Dockerfile`, and each image has its own:
 
-* **Any change to an image that keeps its Spark version must increase its build number by one**, e.g.
-  `<spark-version>-iceberg-1` becomes `<spark-version>-iceberg-2`.
-* **A new Spark version restarts the build number at 1.**
+* **A change to a version in the tag restarts the revision at 1**, e.g. a new Delta Lake release turns
+  `spark4.1.4-delta4.4.1-uc0.7.0-r2` into `spark4.1.4-delta4.5.0-uc0.7.0-r1`.
+* **Any other change to an image must increase its revision by one**, e.g. a new Hadoop or AWS SDK version or a change
+  to `spark-defaults.conf` turns `spark4.1.4-iceberg1.12.0-r1` into `spark4.1.4-iceberg1.12.0-r2`.
 
 When updating versions:
 
 * `HADOOP_VERSION` must match the `hadoop-client-api` jar in the `apache/spark` base image.
-* The Iceberg and Delta Lake releases must support the Spark version.
+* The Iceberg, Delta Lake and Unity Catalog releases must publish artifacts for the Spark minor version, e.g.
+  `iceberg-spark-runtime-4.1_2.13`, `delta-spark_4.1_2.13` and `unitycatalog-spark_4.1_2.13` for Spark 4.1.

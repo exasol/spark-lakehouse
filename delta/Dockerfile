@@ -1,29 +1,36 @@
 # syntax=docker/dockerfile:1
 
-# Apache Spark with the Delta Lake and S3 jars baked in, so containers start without resolving `--packages` from
-# Maven Central on every run.
+# Apache Spark with the Delta Lake, Unity Catalog Spark connector and S3 jars baked in, so containers start without
+# resolving `--packages` from Maven Central on every run.
 #
 # HADOOP_VERSION must match the hadoop-client-api jar shipped in the base image.
+# The Delta Lake and Unity Catalog artifacts are derived from SPARK_VERSION (e.g. 4.1.4 -> delta-spark_4.1_2.13).
 
-ARG SPARK_VERSION=4.1.1
-# Build number for this SPARK_VERSION, the last part of the image tag (<spark-version>-delta-<build-number>).
-# Increase it with every change to this image; reset it to 1 when SPARK_VERSION changes. See ../README.md.
-ARG IMAGE_BUILD_NUMBER=1
+ARG SPARK_VERSION=4.1.4
+ARG DELTA_VERSION=4.4.1
+ARG UC_VERSION=0.7.0
+# Revision, the last part of the image tag (spark<spark>-delta<delta>-uc<uc>-r<revision>).
+# Reset it to 1 when a version in the tag changes; increase it with every other change to this image. See ../README.md.
+ARG IMAGE_REVISION=1
 
 # The jars are platform-independent, so they are resolved once on the build platform.
 FROM --platform=$BUILDPLATFORM apache/spark:${SPARK_VERSION} AS resolver
 
+ARG SPARK_VERSION
+ARG DELTA_VERSION
+ARG UC_VERSION
 ARG SCALA_VERSION=2.13
-ARG DELTA_VERSION=4.2.0
 ARG HADOOP_VERSION=3.4.2
-ARG AWS_SDK_VERSION=2.42.35
+ARG AWS_SDK_VERSION=2.54.18
 
 # Resolve the packages with spark-submit itself (running SparkPi as a no-op job), so the jar set is exactly what
 # `spark-submit --packages ...` would produce at container start.
 # The AWS SDK v2 `bundle` is excluded in favour of the individual SDK modules listed explicitly.
-RUN /opt/spark/bin/spark-submit \
+RUN SPARK_MINOR="${SPARK_VERSION%.*}" \
+    && /opt/spark/bin/spark-submit \
         --packages "\
-io.delta:delta-spark_${SCALA_VERSION}:${DELTA_VERSION},\
+io.delta:delta-spark_${SPARK_MINOR}_${SCALA_VERSION}:${DELTA_VERSION},\
+io.unitycatalog:unitycatalog-spark_${SPARK_MINOR}_${SCALA_VERSION}:${UC_VERSION},\
 org.apache.hadoop:hadoop-aws:${HADOOP_VERSION},\
 software.amazon.awssdk:s3-transfer-manager:${AWS_SDK_VERSION}" \
         --exclude-packages software.amazon.awssdk:bundle \
@@ -35,12 +42,13 @@ software.amazon.awssdk:s3-transfer-manager:${AWS_SDK_VERSION}" \
 FROM apache/spark:${SPARK_VERSION}
 
 ARG SPARK_VERSION
-ARG IMAGE_BUILD_NUMBER
-ARG DELTA_VERSION=4.2.0
+ARG DELTA_VERSION
+ARG UC_VERSION
+ARG IMAGE_REVISION
 
 LABEL org.opencontainers.image.title="exadockerci4/spark-lakehouse" \
-      org.opencontainers.image.version="${SPARK_VERSION}-delta-${IMAGE_BUILD_NUMBER}" \
-      org.opencontainers.image.description="Apache Spark ${SPARK_VERSION} with Delta Lake ${DELTA_VERSION} and S3 support" \
+      org.opencontainers.image.version="spark${SPARK_VERSION}-delta${DELTA_VERSION}-uc${UC_VERSION}-r${IMAGE_REVISION}" \
+      org.opencontainers.image.description="Apache Spark ${SPARK_VERSION} with Delta Lake ${DELTA_VERSION}, Unity Catalog ${UC_VERSION} and S3 support" \
       org.opencontainers.image.base.name="docker.io/apache/spark:${SPARK_VERSION}" \
       org.opencontainers.image.licenses="Apache-2.0"
 
