@@ -1,0 +1,12 @@
+[project]
+name = "spark-lakehouse-tests"
+version = "0"
+requires-python = ">=3.10"
+dependencies = [
+    # The Spark Connect client must match the Spark minor version of the images.
+    "pyspark-client~=4.1.4",
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false

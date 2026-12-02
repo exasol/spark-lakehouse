@@ -40,22 +40,24 @@ spark:
 
 ## Building and Testing
 
-From the repository root:
+From the repository root, with [uv](https://docs.astral.sh/uv/) installed:
 
 ```bash
 for format in iceberg delta; do
   docker build -t "exadockerci4/spark-lakehouse:$(scripts/image-tag.sh "$format")" "$format"
-  scripts/smoke-test.sh "$format"
+  (cd tests && uv run pytest "test_$format.py")
 done
 ```
 
-[`image-tag.sh`](scripts/image-tag.sh) prints the image's current tag. [`smoke-test.sh`](scripts/smoke-test.sh)
-creates, modifies and queries a table with the image, without `--packages`.
+[`image-tag.sh`](scripts/image-tag.sh) prints the image's current tag. The [end-to-end tests](tests) start the image as a
+Spark Connect server with Docker Compose, next to SeaweedFS as S3 storage and the format's catalog: an Iceberg REST
+catalog, or Unity Catalog with credentials vended from the SeaweedFS STS. They create, modify and query tables through
+the catalog and on S3A paths, without `--packages`. Set `IMAGE` to test another image than the current tag.
 
 ## Publishing
 
 The [Spark Images workflow](.github/workflows/spark-images.yml) runs for pull requests and pushes to `main`. It builds
-each image for `linux/amd64` and `linux/arm64`, runs the smoke test and, on `main` only, pushes the image to Docker Hub
+each image for `linux/amd64` and `linux/arm64`, runs the end-to-end tests and, on `main` only, pushes the image to Docker Hub
 with the organization secrets `CI4_DOCKERHUB_USERNAME` and `CI4_DOCKERHUB_TOKEN`.
 
 An existing tag is never overwritten: the push is skipped with a warning.

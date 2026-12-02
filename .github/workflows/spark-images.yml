@@ -1,4 +1,4 @@
-# Builds the Spark images, smoke-tests them, and pushes them to Docker Hub from main.
+# Builds the Spark images, tests them end to end, and pushes them to Docker Hub from main.
 # Pushing requires the organization secrets CI4_DOCKERHUB_USERNAME and CI4_DOCKERHUB_TOKEN.
 name: Spark Images
 on:
@@ -48,8 +48,14 @@ jobs:
       - name: Build image
         run: docker build --platform linux/amd64,linux/arm64 --tag "$IMAGE" "$FORMAT"
 
-      - name: Smoke test
-        run: scripts/smoke-test.sh "$FORMAT" "$IMAGE"
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      - name: Test
+        working-directory: tests
+        run: uv run --locked pytest "test_$FORMAT.py"
 
       - name: Login to Docker Hub
         if: env.PUSH == 'true'

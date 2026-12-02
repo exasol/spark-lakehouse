@@ -10,7 +10,7 @@ ARG SPARK_VERSION=4.1.4
 ARG ICEBERG_VERSION=1.12.0
 # Revision, the last part of the image tag (spark<spark>-iceberg<iceberg>-r<revision>).
 # Reset it to 1 when a version in the tag changes; increase it with every other change to this image. See ../README.md.
-ARG IMAGE_REVISION=1
+ARG IMAGE_REVISION=2
 
 # The jars are platform-independent, so they are resolved once on the build platform.
 FROM --platform=$BUILDPLATFORM apache/spark:${SPARK_VERSION} AS resolver
@@ -25,6 +25,7 @@ ARG AZURE_DATALAKE_VERSION=12.28.0
 # Resolve the packages with spark-submit itself (running SparkPi as a no-op job), so the jar set is exactly what
 # `spark-submit --packages ...` would produce at container start.
 # The AWS SDK v2 `bundle` is excluded in favour of the individual SDK modules listed explicitly.
+# apache-client is listed explicitly: the S3A client of hadoop-aws needs it, and no other module pulls it in.
 RUN SPARK_MINOR="${SPARK_VERSION%.*}" \
     && /opt/spark/bin/spark-submit \
         --packages "\
@@ -34,6 +35,7 @@ org.apache.iceberg:iceberg-azure:${ICEBERG_VERSION},\
 org.apache.spark:spark-hadoop-cloud_${SCALA_VERSION}:${SPARK_VERSION},\
 org.apache.hadoop:hadoop-aws:${HADOOP_VERSION},\
 org.apache.hadoop:hadoop-azure:${HADOOP_VERSION},\
+software.amazon.awssdk:apache-client:${AWS_SDK_VERSION},\
 software.amazon.awssdk:s3-transfer-manager:${AWS_SDK_VERSION},\
 software.amazon.awssdk:kms:${AWS_SDK_VERSION},\
 software.amazon.awssdk:sts:${AWS_SDK_VERSION},\

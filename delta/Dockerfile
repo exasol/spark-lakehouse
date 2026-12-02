@@ -11,7 +11,7 @@ ARG DELTA_VERSION=4.4.1
 ARG UC_VERSION=0.7.0
 # Revision, the last part of the image tag (spark<spark>-delta<delta>-uc<uc>-r<revision>).
 # Reset it to 1 when a version in the tag changes; increase it with every other change to this image. See ../README.md.
-ARG IMAGE_REVISION=1
+ARG IMAGE_REVISION=2
 
 # The jars are platform-independent, so they are resolved once on the build platform.
 FROM --platform=$BUILDPLATFORM apache/spark:${SPARK_VERSION} AS resolver
@@ -26,12 +26,14 @@ ARG AWS_SDK_VERSION=2.54.18
 # Resolve the packages with spark-submit itself (running SparkPi as a no-op job), so the jar set is exactly what
 # `spark-submit --packages ...` would produce at container start.
 # The AWS SDK v2 `bundle` is excluded in favour of the individual SDK modules listed explicitly.
+# apache-client is listed explicitly: the S3A client of hadoop-aws needs it, and no other module pulls it in.
 RUN SPARK_MINOR="${SPARK_VERSION%.*}" \
     && /opt/spark/bin/spark-submit \
         --packages "\
 io.delta:delta-spark_${SPARK_MINOR}_${SCALA_VERSION}:${DELTA_VERSION},\
 io.unitycatalog:unitycatalog-spark_${SPARK_MINOR}_${SCALA_VERSION}:${UC_VERSION},\
 org.apache.hadoop:hadoop-aws:${HADOOP_VERSION},\
+software.amazon.awssdk:apache-client:${AWS_SDK_VERSION},\
 software.amazon.awssdk:s3-transfer-manager:${AWS_SDK_VERSION}" \
         --exclude-packages software.amazon.awssdk:bundle \
         --conf spark.jars.ivy=/tmp/ivy \
